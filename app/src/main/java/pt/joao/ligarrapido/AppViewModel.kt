@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
@@ -23,13 +24,16 @@ import kotlinx.coroutines.launch
 import pt.joao.ligarrapido.data.Chamada
 import pt.joao.ligarrapido.data.Contactos
 import pt.joao.ligarrapido.data.Definicoes
+import pt.joao.ligarrapido.data.EntradaT9
 import pt.joao.ligarrapido.data.EstadoContactos
 import pt.joao.ligarrapido.data.EstadoRecentes
 import pt.joao.ligarrapido.data.Numeros
 import pt.joao.ligarrapido.data.Permissoes
 import pt.joao.ligarrapido.data.RegistoChamadas
 import pt.joao.ligarrapido.data.RepositorioDefinicoes
+import pt.joao.ligarrapido.data.T9
 import pt.joao.ligarrapido.data.observar
+import pt.joao.ligarrapido.ui.componentes.Fotos
 import java.time.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -74,7 +78,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
         .flowOn(Dispatchers.IO)
 
-    val recentes: StateFlow<EstadoRecentes> = combine(chamadas, contactos, hoje) { ch, ct, dia ->
+    /** Para o teclado sugerir contactos sem ter de preparar nada quando abre. */
+    val t9: StateFlow<List<EntradaT9>> = contactos
+        .map { T9.indice(it.lista) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    // Espera pelos contactos: assim os nomes não aparecem um instante depois dos números.
+    val recentes: StateFlow<EstadoRecentes> = combine(chamadas, contactos.filter { it.carregado }, hoje) { ch, ct, dia ->
         EstadoRecentes(
             carregado = true,
             grupos = RegistoChamadas.agrupar(ch, ct.indice, pais, dia),
@@ -83,6 +94,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Eagerly, EstadoRecentes())
+
+    /** Já há o suficiente para mostrar o primeiro ecrã completo. */
+    val pronto: Boolean get() = definicoes.value != null && recentes.value.carregado
+
+    init {
+        // Fotos das primeiras linhas e dos favoritos prontas antes de aparecerem.
+        viewModelScope.launch(Dispatchers.IO) {
+            combine(recentes, contactos) { r, c ->
+                (r.grupos.asSequence().flatMap { it.entradas.asSequence() }.mapNotNull { it.fotoUri }.take(30) +
+                    c.lista.asSequence().filter { it.favorito }.mapNotNull { it.fotoUri }).toSet()
+            }
+                .distinctUntilChanged()
+                .collect { Fotos.preCarregar(app, it) }
+        }
+    }
 
     fun definir(bloco: suspend RepositorioDefinicoes.() -> Unit) {
         viewModelScope.launch { repoDefinicoes.bloco() }

@@ -12,15 +12,19 @@ android {
         applicationId = "pt.joao.ligarrapido"
         minSdk = 30
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     buildTypes {
+        // A versão que se instala é a release: otimizada pelo R8 e sem modo de depuração,
+        // o que torna o Compose muito mais fluido. Como a app é só para uso pessoal, é
+        // assinada com a chave de debug do Android Studio (dispensa criar uma chave própria).
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
     compileOptions {

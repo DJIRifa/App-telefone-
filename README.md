@@ -23,9 +23,20 @@ Design de referência: <https://claude.ai/artifact/Kjr46dyjNDMS6H6akNVa2g>
 3. Fazer duplo clique em `compilar.bat`. Compila, copia o APK para `Transferências/LigarRapido.apk`
    e no fim diz para o instalar pelo gestor de ficheiros (no Xiaomi o `adb install` dá
    `INSTALL_FAILED_USER_RESTRICTED`).
+4. Depois de instalar, carregar numa tecla na janela do `compilar.bat` (opcional): a app é
+   compilada para código nativo no telemóvel (`cmd package compile -m speed`) e fica fluida logo
+   desde a primeira vez. Sem este passo o Android faz o mesmo sozinho, com o tempo.
 
 O `compilar.bat` usa o JDK do Android Studio (`C:\Program Files\Android\Android Studio1\jbr`) e o SDK em
 `%LOCALAPPDATA%\Android\Sdk`. Também abre normalmente no Android Studio.
+
+### Porque é que se instala a versão release
+
+A versão de debug do Compose é bastante mais lenta (sem otimizações do R8 e com o modo de depuração
+ligado). Por isso o `compilar.bat` gera a **release** (`assembleRelease`): otimizada pelo R8, com o
+perfil `app/src/main/baseline-prof.txt` para o Android pré-compilar o código da app, e assinada com a
+chave de debug do Android Studio (é só para uso pessoal). Se já tiveres instalada uma versão assinada
+noutro computador, desinstala-a primeiro.
 
 ## Projeto
 

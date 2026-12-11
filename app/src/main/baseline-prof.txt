@@ -1,0 +1,4 @@
+# Perfil de arranque: o Android compila logo este código para nativo, em vez de o interpretar
+# nas primeiras utilizações. As bibliotecas do Compose já trazem os seus próprios perfis.
+HSPLpt/joao/ligarrapido/**->**(**)**
+Lpt/joao/ligarrapido/**;

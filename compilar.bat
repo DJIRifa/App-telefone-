@@ -8,10 +8,11 @@ set "JAVA_HOME=C:\Program Files\Android\Android Studio1\jbr"
 set "PATH=%JAVA_HOME%\bin;%PATH%"
 if not defined ANDROID_HOME set "ANDROID_HOME=%LOCALAPPDATA%\Android\Sdk"
 set "ADB=%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe"
-set "APK=app\build\outputs\apk\debug\app-debug.apk"
+rem Versão release: otimizada e muito mais fluida do que a de debug.
+set "APK=app\build\outputs\apk\release\app-release.apk"
 
 echo A compilar o Ligar Rápido...
-call gradlew.bat assembleDebug
+call gradlew.bat assembleRelease
 if errorlevel 1 goto erro_compilar
 
 echo.
@@ -23,6 +24,21 @@ if errorlevel 1 goto erro_copiar
 
 echo.
 echo Instala o LigarRapido.apk que está em Transferências
+echo.
+echo Depois de instalar, carrega numa tecla para otimizar a app no telemóvel.
+echo Fica fluida logo desde a primeira vez. Se preferires, fecha esta janela: o Android otimiza sozinho com o tempo.
+pause >nul
+echo A otimizar...
+"%ADB%" shell cmd package compile -m speed -f pt.joao.ligarrapido
+if errorlevel 1 goto erro_otimizar
+echo.
+echo Pronto. Já podes abrir o Ligar Rápido.
+pause
+exit /b 0
+
+:erro_otimizar
+echo.
+echo Não foi possível otimizar agora. A app já está instalada? O Android otimiza-a sozinho com o tempo.
 pause
 exit /b 0
 

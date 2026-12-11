@@ -2,6 +2,8 @@ package pt.joao.ligarrapido
 
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.View
+import android.view.ViewTreeObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
@@ -31,7 +33,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,7 +46,9 @@ import pt.joao.ligarrapido.ui.LocalDefinicoes
 import pt.joao.ligarrapido.ui.LocalVibracao
 import pt.joao.ligarrapido.ui.Vibracao
 import pt.joao.ligarrapido.ui.componentes.BarraSeparadores
+import pt.joao.ligarrapido.ui.componentes.ConteudoSeparadores
 import pt.joao.ligarrapido.ui.componentes.Separador
+import pt.joao.ligarrapido.ui.componentes.mostrarSe
 import pt.joao.ligarrapido.ui.contactos.EcraContactos
 import pt.joao.ligarrapido.ui.definicoes.EcraDefinicoes
 import pt.joao.ligarrapido.ui.permissoes.EcraPermissoes
@@ -64,6 +67,23 @@ class MainActivity : ComponentActivity() {
         val acoes = Acoes(this, vm.pais)
         val vibracao = Vibracao(this)
         setContent { App(this, vm, acoes, vibracao) }
+        esperarPeloPrimeiroEcra()
+    }
+
+    /**
+     * Mantém o ecrã de arranque do sistema até as definições e os recentes estarem lidos (no
+     * máximo 0,8 s). Assim a app abre já com a lista, em vez de aparecer vazia e encher aos saltos.
+     */
+    private fun esperarPeloPrimeiroEcra() {
+        val conteudo = findViewById<View>(android.R.id.content)
+        val inicio = SystemClock.uptimeMillis()
+        conteudo.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                val pronto = vm.pronto || SystemClock.uptimeMillis() - inicio > 800
+                if (pronto) conteudo.viewTreeObserver.removeOnPreDrawListener(this)
+                return pronto
+            }
+        })
     }
 
     override fun onResume() {
@@ -168,16 +188,53 @@ private fun Principal(vm: AppViewModel, permissoes: Permissoes, pedirPermissao: 
     val definicoes = LocalDefinicoes.current
     var separador by rememberSaveable { mutableStateOf(Separador.RECENTES) }
     var definicoesAbertas by rememberSaveable { mutableStateOf(false) }
-    val estados = rememberSaveableStateHolder()
 
     val recentes by vm.recentes.collectAsStateWithLifecycle()
     val contactos by vm.contactos.collectAsStateWithLifecycle()
+    val t9 by vm.t9.collectAsStateWithLifecycle()
 
     Box(
         Modifier
             .fillMaxSize()
             .background(cores.fundo),
     ) {
+        BackHandler(enabled = !definicoesAbertas && separador != Separador.RECENTES) { separador = Separador.RECENTES }
+
+        // Os separadores ficam montados por baixo das definições: ao voltar está tudo como estava.
+        Column(Modifier.fillMaxSize().mostrarSe(!definicoesAbertas)) {
+            ConteudoSeparadores(
+                atual = separador,
+                visivel = !definicoesAbertas,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .statusBarsPadding(),
+            ) { s ->
+                when (s) {
+                    Separador.TECLADO -> EcraTeclado(t9, recentes.ultimoEfetuado)
+                    Separador.RECENTES -> EcraRecentes(
+                        estado = recentes,
+                        permissoes = permissoes,
+                        aoDispensarDica = { vm.definir { dicaVista(true) } },
+                        aoAbrirDefinicoes = { definicoesAbertas = true },
+                        aoPedirPermissao = pedirPermissao,
+                    )
+                    Separador.CONTACTOS -> EcraContactos(
+                        estado = contactos,
+                        permissoes = permissoes,
+                        aoAbrirDefinicoes = { definicoesAbertas = true },
+                        aoPedirPermissao = pedirPermissao,
+                    )
+                }
+            }
+            if (WindowInsets.isImeVisible) {
+                // Com o teclado aberto (pesquisa), a barra de separadores esconde-se.
+                Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime))
+            } else {
+                BarraSeparadores(separador) { separador = it }
+            }
+        }
+
         if (definicoesAbertas) {
             BackHandler { definicoesAbertas = false }
             Box(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -188,43 +245,6 @@ private fun Principal(vm: AppViewModel, permissoes: Permissoes, pedirPermissao: 
                     definir = vm::definir,
                     aoPedirPermissao = pedirPermissao,
                 )
-            }
-            return@Box
-        }
-
-        BackHandler(enabled = separador != Separador.RECENTES) { separador = Separador.RECENTES }
-
-        Column(Modifier.fillMaxSize()) {
-            Box(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .statusBarsPadding(),
-            ) {
-                estados.SaveableStateProvider(separador.name) {
-                    when (separador) {
-                        Separador.TECLADO -> EcraTeclado(contactos.lista, recentes.ultimoEfetuado)
-                        Separador.RECENTES -> EcraRecentes(
-                            estado = recentes,
-                            permissoes = permissoes,
-                            aoDispensarDica = { vm.definir { dicaVista(true) } },
-                            aoAbrirDefinicoes = { definicoesAbertas = true },
-                            aoPedirPermissao = pedirPermissao,
-                        )
-                        Separador.CONTACTOS -> EcraContactos(
-                            estado = contactos,
-                            permissoes = permissoes,
-                            aoAbrirDefinicoes = { definicoesAbertas = true },
-                            aoPedirPermissao = pedirPermissao,
-                        )
-                    }
-                }
-            }
-            if (WindowInsets.isImeVisible) {
-                // Com o teclado aberto (pesquisa), a barra de separadores esconde-se.
-                Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime))
-            } else {
-                BarraSeparadores(separador) { separador = it }
             }
         }
     }

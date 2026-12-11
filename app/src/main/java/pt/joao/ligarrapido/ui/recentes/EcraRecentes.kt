@@ -67,6 +67,7 @@ import pt.joao.ligarrapido.ui.componentes.Divisoria
 import pt.joao.ligarrapido.ui.componentes.FilaAcoes
 import pt.joao.ligarrapido.ui.componentes.ItemMenu
 import pt.joao.ligarrapido.ui.componentes.LinhaDeslizante
+import pt.joao.ligarrapido.ui.componentes.LocalEcraAtivo
 import pt.joao.ligarrapido.ui.componentes.MenuMais
 import pt.joao.ligarrapido.ui.componentes.RotuloGrupo
 import pt.joao.ligarrapido.ui.componentes.formaCartao
@@ -89,7 +90,7 @@ fun EcraRecentes(
     var aberta by rememberSaveable { mutableStateOf<String?>(null) }
     var pesquisa by rememberSaveable { mutableStateOf<String?>(null) }
 
-    BackHandler(enabled = pesquisa != null) { pesquisa = null }
+    BackHandler(enabled = pesquisa != null && LocalEcraAtivo.current) { pesquisa = null }
 
     val grupos = remember(estado.grupos, pesquisa) { filtrar(estado.grupos, pesquisa.orEmpty()) }
 

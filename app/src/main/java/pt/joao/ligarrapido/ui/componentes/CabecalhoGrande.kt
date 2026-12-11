@@ -24,17 +24,19 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pt.joao.ligarrapido.ui.tema.LocalCores
+import kotlin.math.roundToInt
 
 private val ALTURA_MAX = 196.dp
 private val ALTURA_MIN = 56.dp
@@ -105,11 +107,15 @@ fun CabecalhoGrande(
     acoes: @Composable RowScope.() -> Unit = {},
 ) {
     val cores = LocalCores.current
-    val altura: Dp = with(LocalDensity.current) { estado.alturaPx.toDp() }
     Box(
         modifier
             .fillMaxWidth()
-            .height(altura)
+            // A altura muda a cada frame do scroll: lê-se só na fase de layout, sem recompor o cabeçalho.
+            .layout { medivel, restricoes ->
+                val altura = restricoes.constrainHeight(estado.alturaPx.roundToInt())
+                val p = medivel.measure(restricoes.copy(minHeight = altura, maxHeight = altura))
+                layout(p.width, altura) { p.place(0, 0) }
+            }
             .clipToBounds(),
     ) {
         // Título grande, centrado; sobe e desaparece ao encolher.

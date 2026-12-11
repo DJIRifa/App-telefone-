@@ -41,9 +41,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import pt.joao.ligarrapido.data.Contacto
-import pt.joao.ligarrapido.data.NumeroTelefone
+import pt.joao.ligarrapido.data.EntradaT9
 import pt.joao.ligarrapido.data.Numeros
+import pt.joao.ligarrapido.data.T9
 import pt.joao.ligarrapido.ui.Icones
 import pt.joao.ligarrapido.ui.LocalAcoes
 import pt.joao.ligarrapido.ui.LocalVibracao
@@ -59,30 +59,15 @@ private val TECLAS = listOf(
     "*" to "", "0" to "+", "#" to "",
 )
 
-private class EntradaT9(
-    val contacto: Contacto,
-    val palavras: List<String>,
-    val completo: String,
-    val numeros: List<Pair<NumeroTelefone, List<String>>>,
-)
-
-private data class Sugestao(val contacto: Contacto, val numero: NumeroTelefone?)
-
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun EcraTeclado(contactos: List<Contacto>, ultimoNumero: String?) {
+fun EcraTeclado(entradas: List<EntradaT9>, ultimoNumero: String?) {
     val cores = LocalCores.current
     val acoes = LocalAcoes.current
     val vibracao = LocalVibracao.current
     var digitos by rememberSaveable { mutableStateOf("") }
 
-    val entradas = remember(contactos) {
-        contactos.sortedByDescending { it.favorito }.map { c ->
-            val palavras = Numeros.t9Palavras(c.nomeBusca)
-            EntradaT9(c, palavras, palavras.joinToString(""), c.numeros.map { n -> n to Numeros.variantes(n) })
-        }
-    }
-    val sugestao = remember(digitos, entradas) { sugerir(digitos, entradas) }
+    val sugestao = remember(digitos, entradas) { T9.sugerir(digitos, entradas) }
 
     fun escrever(s: String) {
         vibracao.tecla()
@@ -290,20 +275,4 @@ private fun Tecla(
             modifier = Modifier.heightIn(min = 13.dp),
         )
     }
-}
-
-/** Contacto cujo número começa pelos dígitos escritos ou cujo nome corresponde em T9. */
-private fun sugerir(d: String, entradas: List<EntradaT9>): Sugestao? {
-    if (d.length < 2 || d.any { it == '*' || it == '#' }) return null
-    for (e in entradas) for ((n, variantes) in e.numeros) {
-        if (variantes.any { it.startsWith(d) }) return Sugestao(e.contacto, n)
-    }
-    if (d.all { it.isDigit() }) {
-        for (e in entradas) {
-            if (e.palavras.any { it.startsWith(d) } || e.completo.startsWith(d)) {
-                return Sugestao(e.contacto, e.contacto.numeroPrincipal)
-            }
-        }
-    }
-    return null
 }

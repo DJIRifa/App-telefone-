@@ -1,9 +1,7 @@
 package pt.joao.ligarrapido.ui.componentes
 
-import android.content.Context
-import android.graphics.BitmapFactory
-import androidx.core.net.toUri
-import android.util.LruCache
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -13,14 +11,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -53,7 +52,6 @@ fun inicial(nome: String): String {
 @Composable
 fun Avatar(nome: String?, fotoUri: String?, tamanho: Dp, modifier: Modifier = Modifier) {
     val cores = LocalCores.current
-    val foto = fotoUri?.let { rememberFoto(it) }
     Box(
         modifier
             .size(tamanho)
@@ -61,46 +59,37 @@ fun Avatar(nome: String?, fotoUri: String?, tamanho: Dp, modifier: Modifier = Mo
             .background(if (nome == null) cores.avatarDesconhecido else corDoNome(nome)),
         contentAlignment = Alignment.Center,
     ) {
-        when {
-            foto != null -> Image(foto, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            nome == null -> Icon(Icones.Pessoa, contentDescription = null, tint = Color.White, modifier = Modifier.size(tamanho * 0.52f))
-            else -> Text(
+        if (nome == null) {
+            Icon(Icones.Pessoa, contentDescription = null, tint = Color.White, modifier = Modifier.size(tamanho * 0.52f))
+        } else {
+            Text(
                 inicial(nome),
                 color = Color.White,
                 fontSize = (tamanho.value * 0.39f).sp,
                 fontWeight = FontWeight.SemiBold,
             )
         }
+        if (fotoUri != null) Foto(fotoUri)
     }
 }
 
-private object CacheFotos {
-    private val cache = LruCache<String, ImageBitmap>(160)
-    private val falhadas = HashSet<String>()
-
-    fun obter(uri: String): ImageBitmap? = cache.get(uri)
-
-    fun carregar(context: Context, uri: String): ImageBitmap? {
-        cache.get(uri)?.let { return it }
-        synchronized(falhadas) { if (uri in falhadas) return null }
-        val bmp = try {
-            context.contentResolver.openInputStream(uri.toUri())?.use { BitmapFactory.decodeStream(it) }
-        } catch (e: Exception) {
-            null
-        }
-        if (bmp == null) {
-            synchronized(falhadas) { falhadas += uri }
-            return null
-        }
-        return bmp.asImageBitmap().also { cache.put(uri, it) }
-    }
-}
-
+/** A foto aparece por cima da inicial; se ainda não estava pronta, entra com um fade curto. */
 @Composable
-private fun rememberFoto(uri: String): ImageBitmap? {
+private fun Foto(uri: String) {
     val context = LocalContext.current
-    val foto by produceState(initialValue = CacheFotos.obter(uri), uri) {
-        if (value == null) value = withContext(Dispatchers.IO) { CacheFotos.carregar(context.applicationContext, uri) }
+    val jaPronta = remember(uri) { Fotos.obter(uri) != null }
+    val foto by produceState(initialValue = Fotos.obter(uri), uri) {
+        if (value == null) value = withContext(Dispatchers.IO) { Fotos.carregar(context.applicationContext, uri) }
     }
-    return foto
+    val f = foto ?: return
+    val alfa = remember(uri) { Animatable(if (jaPronta) 1f else 0f) }
+    LaunchedEffect(alfa) { alfa.animateTo(1f, tween(180)) }
+    Image(
+        f,
+        contentDescription = null,
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = alfa.value },
+        contentScale = ContentScale.Crop,
+    )
 }
